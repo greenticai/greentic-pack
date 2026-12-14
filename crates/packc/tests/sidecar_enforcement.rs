@@ -254,8 +254,15 @@ fn build_allows_native_foreach_without_a_component_resolve_mapping() {
         r#"id: solution
 schema_version: 2
 type: messaging
-start: products
+start: read_all
 nodes:
+  read_all:
+    sorla.list_all:
+      target: cpq
+      operation: list_solution_lines
+      input: {}
+    routing:
+      - to: products
   products:
     flow.foreach:
       flow_id: price
@@ -304,6 +311,8 @@ flows:
             root.to_str().unwrap(),
             "--allow-pack-schema",
             "--no-update",
+            "--manifest",
+            root.join("dist/manifest.cbor").to_str().unwrap(),
             "--gtpack-out",
             root.join("dist/solution.gtpack").to_str().unwrap(),
             "--log",
@@ -317,4 +326,21 @@ flows:
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(root.join("dist/solution.gtpack").is_file());
+    let manifest =
+        greentic_types::decode_pack_manifest(&fs::read(root.join("dist/manifest.cbor")).unwrap())
+            .unwrap();
+    let flow = manifest
+        .flows
+        .iter()
+        .find(|flow| flow.id.as_str() == "solution")
+        .unwrap();
+    let node = flow
+        .flow
+        .nodes
+        .iter()
+        .find(|(id, _)| id.as_str() == "read_all")
+        .unwrap()
+        .1;
+    assert_eq!(node.component.id.as_str(), "sorla.list_all");
+    assert_eq!(node.input.mapping["target"], "cpq");
 }

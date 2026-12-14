@@ -27,7 +27,7 @@
   **Role:** CI for lint/test (now split into parallel fmt/clippy/test jobs), publishing to crates.io, and binstall release artifacts; the `develop` lane runs the shared Dev Publish workflow (or manual dispatch), stamps prerelease library versions, and publishes the `greentic-pack-dev` binary and release artifacts. Stable publishing uses the main lane workflows.
 
 ## 3. Work In Progress, TODOs, and Stubs
-- `flow.foreach` is recognized as an exact native runner operation. Its runtime contract is implemented in greentic-runner PR #923; deployment still requires publishing and pinning compatible runner and pack versions. This pack change does not implement iteration or pricing itself.
+- `flow.foreach` and `sorla.list_all` are recognized as exact native runner operations. Its runtime contract is implemented in greentic-runner PR #923; deployment still requires publishing and pinning compatible runner and pack versions. This pack change does not implement iteration or pricing itself.
 
 ## 4. Broken, Failing, or Conflicting Areas
 - `.codex/repo_overview_task.md` is referenced by `.codex/global_rules.md` but is not present in this checkout.
@@ -86,3 +86,5 @@
   `run_examples_manifest.rs` move in the same change.
 
 - `flow.foreach` joins the exact builtin operation keys. Both positive classification and the negative `flow.foreach.custom` component case are covered. A CLI integration test builds a parent iterator and child flow without component resolve mappings, verifying that native iteration survives pack export. Existing shared flow/manifest types are reused.
+
+- `sorla.list_all` exports bounded pagination through the runtime connector; the pack exporter only recognizes its exact native id and preserves its target. The real parent/child export test includes paginated reading before iteration.

@@ -148,6 +148,7 @@ const BUILTIN_KINDS: &[&str] = &[
 // flow.foreach is exact-only: suffixed ids remain ordinary pack components.
 const BUILTIN_EXACT_KINDS: &[&str] = &[
     "flow.foreach",
+    "sorla.list_all",
     "mcp",
     "var.set",
     "telco-x.call",
@@ -200,7 +201,13 @@ mod tests {
     #[test]
     fn bounded_foreach_is_native_without_swallowing_component_suffixes() {
         assert!(is_builtin_component_id("flow.foreach"));
-        for component in ["flow.foreach.custom", "flow.foreacher", "flow"] {
+        assert!(is_builtin_component_id("sorla.list_all"));
+        for component in [
+            "flow.foreach.custom",
+            "sorla.list_all.custom",
+            "flow.foreacher",
+            "flow",
+        ] {
             assert!(!is_builtin_component_id(component));
         }
     }
