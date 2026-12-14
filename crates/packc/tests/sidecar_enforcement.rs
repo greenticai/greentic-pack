@@ -243,3 +243,78 @@ flows:
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn build_allows_native_foreach_without_a_component_resolve_mapping() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    fs::create_dir_all(root.join("flows")).unwrap();
+    fs::write(
+        root.join("flows/solution.ygtc"),
+        r#"id: solution
+schema_version: 2
+type: messaging
+start: products
+nodes:
+  products:
+    flow.foreach:
+      flow_id: price
+      items: "{{in.items}}"
+      continue_on_error: true
+    routing: out
+"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("flows/price.ygtc"),
+        r#"id: price
+schema_version: 2
+type: messaging
+start: reply
+nodes:
+  reply:
+    emit.response:
+      product_id: "{{in.product_id}}"
+    routing: out
+"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("pack.yaml"),
+        r#"pack_id: dev.local.foreach
+version: 0.1.0
+kind: application
+publisher: Test
+components: []
+flows:
+  - id: solution
+    file: flows/solution.ygtc
+    tags: [messaging]
+  - id: price
+    file: flows/price.ygtc
+    tags: [internal]
+"#,
+    )
+    .unwrap();
+    let output = Command::new(assert_cmd::cargo::cargo_bin!("greentic-pack"))
+        .current_dir(root)
+        .args([
+            "build",
+            "--in",
+            root.to_str().unwrap(),
+            "--allow-pack-schema",
+            "--no-update",
+            "--gtpack-out",
+            root.join("dist/solution.gtpack").to_str().unwrap(),
+            "--log",
+            "warn",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "native iteration must not demand a WASM component: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(root.join("dist/solution.gtpack").is_file());
+}

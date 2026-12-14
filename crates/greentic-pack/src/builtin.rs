@@ -145,7 +145,9 @@ const BUILTIN_KINDS: &[&str] = &[
 ///
 /// Note the deliberate asymmetry with its own sibling `flow.call`, whose prefix
 /// entry predates that hazard being understood, and is not a precedent to copy.
+// flow.foreach is exact-only: suffixed ids remain ordinary pack components.
 const BUILTIN_EXACT_KINDS: &[&str] = &[
+    "flow.foreach",
     "mcp",
     "var.set",
     "telco-x.call",
@@ -194,6 +196,14 @@ pub fn node_is_builtin(node: &Node) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_foreach_is_native_without_swallowing_component_suffixes() {
+        assert!(is_builtin_component_id("flow.foreach"));
+        for component in ["flow.foreach.custom", "flow.foreacher", "flow"] {
+            assert!(!is_builtin_component_id(component));
+        }
+    }
 
     #[test]
     fn builtin_ids_cover_runner_node_kinds() {
