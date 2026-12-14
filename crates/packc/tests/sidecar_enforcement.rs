@@ -243,3 +243,104 @@ flows:
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn build_allows_native_foreach_without_a_component_resolve_mapping() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    fs::create_dir_all(root.join("flows")).unwrap();
+    fs::write(
+        root.join("flows/solution.ygtc"),
+        r#"id: solution
+schema_version: 2
+type: messaging
+start: read_all
+nodes:
+  read_all:
+    sorla.list_all:
+      target: cpq
+      operation: list_solution_lines
+      input: {}
+    routing:
+      - to: products
+  products:
+    flow.foreach:
+      flow_id: price
+      items: "{{in.items}}"
+      continue_on_error: true
+    routing: out
+"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("flows/price.ygtc"),
+        r#"id: price
+schema_version: 2
+type: messaging
+start: reply
+nodes:
+  reply:
+    emit.response:
+      product_id: "{{in.product_id}}"
+    routing: out
+"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("pack.yaml"),
+        r#"pack_id: dev.local.foreach
+version: 0.1.0
+kind: application
+publisher: Test
+components: []
+flows:
+  - id: solution
+    file: flows/solution.ygtc
+    tags: [messaging]
+  - id: price
+    file: flows/price.ygtc
+    tags: [internal]
+"#,
+    )
+    .unwrap();
+    let output = Command::new(assert_cmd::cargo::cargo_bin!("greentic-pack"))
+        .current_dir(root)
+        .args([
+            "build",
+            "--in",
+            root.to_str().unwrap(),
+            "--allow-pack-schema",
+            "--no-update",
+            "--manifest",
+            root.join("dist/manifest.cbor").to_str().unwrap(),
+            "--gtpack-out",
+            root.join("dist/solution.gtpack").to_str().unwrap(),
+            "--log",
+            "warn",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "native iteration must not demand a WASM component: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(root.join("dist/solution.gtpack").is_file());
+    let manifest =
+        greentic_types::decode_pack_manifest(&fs::read(root.join("dist/manifest.cbor")).unwrap())
+            .unwrap();
+    let flow = manifest
+        .flows
+        .iter()
+        .find(|flow| flow.id.as_str() == "solution")
+        .unwrap();
+    let node = flow
+        .flow
+        .nodes
+        .iter()
+        .find(|(id, _)| id.as_str() == "read_all")
+        .unwrap()
+        .1;
+    assert_eq!(node.component.id.as_str(), "sorla.list_all");
+    assert_eq!(node.input.mapping["target"], "cpq");
+}
